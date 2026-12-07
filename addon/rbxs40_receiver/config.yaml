@@ -1,0 +1,39 @@
+name: RBX-S40 Clip Receiver
+version: "1.1.0"
+slug: rbxs40_receiver
+description: Receives RBX-S40 clips/thumbnails, and makes on-demand live snapshots (decloud) via MQTT
+url: https://local/rbxs40_receiver
+arch:
+  - amd64
+  - aarch64
+init: false
+host_network: true
+map:
+  - type: media
+    read_only: false
+  - type: share
+    read_only: false
+options:
+  port: 8099
+  keep: 300
+  cam_host: 192.168.1.79
+  recv_host: 192.168.1.3
+  sniff_secs: 7
+  jpeg_q: 5
+  mqtt_host: 192.168.1.3
+  mqtt_port: 1883
+  mqtt_user: rbxs40
+  mqtt_pass: ""
+  mqtt_topic: rbxs40/live
+schema:
+  port: int
+  keep: int
+  cam_host: str
+  recv_host: str
+  sniff_secs: int
+  jpeg_q: int
+  mqtt_host: str
+  mqtt_port: int
+  mqtt_user: str
+  mqtt_pass: password
+  mqtt_topic: str

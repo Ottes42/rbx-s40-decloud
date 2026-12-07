@@ -1,0 +1,72 @@
+title: RBX-S40
+path: rbxs40
+icon: mdi:cctv
+subview: true
+back_path: /dashboard-claude/hub
+type: sections
+max_columns: 3
+# RBX-S40 Akku-Kamera (cloudfrei, eigenes Setup). Snapshot kommt per MQTT beim
+# Bewegungs-Aufwachen (camera.rbx_s40). Event-Clips liegen im Media-Panel unter
+# Local Media -> rbxs40 (vom Add-on "RBX-S40 Clip Receiver").
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Live-Bild (scharf, auf Abruf)
+        heading_style: title
+        icon: mdi:camera-iris
+      - type: picture-entity
+        entity: camera.rbx_s40_live
+        name: RBX-S40 Live
+        show_state: false
+        camera_view: auto
+        grid_options: { columns: full }
+      - type: button
+        name: Neues Live-Bild holen
+        icon: mdi:camera-retake
+        grid_options: { columns: full }
+        tap_action:
+          action: call-service
+          service: rest_command.rbxs40_snapshot
+      - type: markdown
+        grid_options: { columns: full }
+        content: >
+          Scharfes Vollbild direkt aus dem P2P-Stream (cloudfrei entschlüsselt).
+          Funktioniert nur, wenn die Kamera **wach** ist und gerade ein Live-Stream
+          läuft (z. B. App-Live-View offen) — sonst bleibt das alte Bild stehen.
+          {% if states.camera.rbx_s40_live.last_updated %}
+          Zuletzt **{{ as_timestamp(states.camera.rbx_s40_live.last_updated) | timestamp_custom('%d.%m. %H:%M') }}** Uhr.
+          {% endif %}
+  - type: grid
+    cards:
+      - type: heading
+        heading: Letztes Bild
+        heading_style: title
+        icon: mdi:camera
+      - type: picture-entity
+        entity: camera.rbx_s40
+        name: RBX-S40
+        show_state: false
+        camera_view: auto
+        grid_options: { columns: full }
+      - type: markdown
+        grid_options: { columns: full }
+        content: >
+          Akku-Kamera: das Standbild aktualisiert sich beim nächsten
+          Bewegungs-Aufwachen.
+          {% if states.camera.rbx_s40.last_updated %}
+          Zuletzt **{{ as_timestamp(states.camera.rbx_s40.last_updated) | timestamp_custom('%d.%m. %H:%M') }}** Uhr.
+          {% endif %}
+  - type: grid
+    cards:
+      - type: heading
+        heading: Aufnahmen
+        heading_style: title
+        icon: mdi:filmstrip
+      - type: button
+        name: Clips im Medien-Panel öffnen
+        icon: mdi:folder-play
+        grid_options: { columns: full }
+        tap_action:
+          action: navigate
+          navigation_path: /media-browser

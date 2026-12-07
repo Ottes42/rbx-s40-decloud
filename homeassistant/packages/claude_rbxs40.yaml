@@ -1,0 +1,23 @@
+# RBX-S40 Akku-Kamera (decloud). Zwei Bilder:
+#  - camera.rbx_s40        : Bewegungs-Thumbnail (vom Gerät per mqttpub.so, Topic rbxs40/snapshot)
+#  - camera.rbx_s40_live   : scharfer Vollbild-Live-Snapshot auf Abruf (Add-on "RBX-S40 Clip Receiver"
+#                            snifft den P2P-Stream, entschluesselt+reassembliert ihn -> JPEG -> rbxs40/live)
+# Event-Clips liegen im Media-Panel unter Local Media -> rbxs40.
+# Auslesen auf Abruf: rest_command.rbxs40_snapshot (GET /snapshot am Add-on) -> Kamera sniffen lassen.
+# Voraussetzung: Kamera wach UND aktiver P2P-Stream (derzeit via App-Live-View); sonst kein Keyframe.
+mqtt:
+  camera:
+    - name: RBX-S40
+      topic: rbxs40/snapshot
+      unique_id: rbxs40_snapshot
+      icon: mdi:cctv
+    - name: RBX-S40 Live
+      topic: rbxs40/live
+      unique_id: rbxs40_live
+      icon: mdi:cctv
+
+rest_command:
+  rbxs40_snapshot:
+    url: "http://192.168.1.3:8099/snapshot"
+    method: GET
+    timeout: 40

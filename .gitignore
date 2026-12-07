@@ -1,0 +1,20 @@
+# build artifacts
+*.so
+*.o
+*.pyc
+__pycache__/
+# vendor libs the user must supply (not redistributable)
+camera/camlib/
+libUBICAPIs.so
+protocol/client/libdir/
+*.apk
+*.xapk
+# captures & decoded media (privacy — never commit footage)
+*.bin
+*.log
+*.mp4
+*.h265
+*.pcap
+# compiled client probes (no extension)
+protocol/client/rbx_client_harness
+protocol/client/rbx_client_lansearch
