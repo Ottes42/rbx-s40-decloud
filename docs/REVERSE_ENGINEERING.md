@@ -183,13 +183,37 @@ video UDP through `rbxdecode` → send ACKs. The lib disassembly is the wire-for
 
 ---
 
-## 7. Open problem: cloud-free wake
+## 7. Sharp snapshot on motion (the practical win)
 
-A LAN client can't reach a sleeping camera — the T31 (and `telnetd`, and the p4p stack)
-is powered down; only the Hi3861L MCU is up. A LAN `lansearch` broadcast to a sleeping
-camera got no reply. `p4p_*_lanwakeupreq` exists in the SDK and is the likely cloud-free
-wake, unverified. Until that's solved, on-demand snapshots need the camera already awake
-(e.g. an open app live view). Self-wake would mean replaying the MCU's wake path (Phase 3).
+A battery motion-cam's real job is "a clear picture when something happens" — and that
+needs no wake trickery at all. **Motion already wakes the camera**, and on each wake the
+firmware records a **full-resolution clip** (`DCIM/*/*.mp4`, 2304×1296 HEVC) and our
+`app.sh` uploads it to the receiver. So the receiver just pulls the clip's **first
+keyframe** (`ffmpeg -frames:v 1`, the clip opens on an IDR) → JPEG → MQTT, and
+`camera.rbx_s40` is a sharp full frame on every motion. No cloud, no app, no p4p session,
+no live sniffing. This is the shipped default; the on-demand live snapshot (section 5) is
+the extra for "show me *now* while it's already awake".
+
+→ `addon/rbxs40_receiver/clip_receiver.py` (`process_motion_clip`, topic `MOTION_TOPIC`).
+
+## 8. Open problem: cloud-free *on-demand* wake (looks impractical)
+
+Waking a *sleeping* camera from the LAN on demand is the one piece that doesn't yield.
+The T31 (and `telnetd`, and the whole p4p stack — the only thing that answers LAN
+discovery) is **powered down** while asleep; only the always-on Hi3861L MCU is up. The
+evidence points to **cloud-mediated wake**, not LAN:
+
+- Even sitting idle on the LAN the camera keeps a **live cloud keepalive** — a packet
+  capture shows it continuously resolving `m7.ubia…` (ubianet portal) and a connectivity
+  check. The app almost certainly wakes it by a **cloud push to the MCU**.
+- A LAN `lansearch` broadcast to a **sleeping** camera gets **no reply** — consistent with
+  "no LAN listener while the Linux side is off".
+- `p4p_*_lanwakeupreq` exists in the SDK, but that only proves the *phone* can send a LAN
+  wake; it does **not** prove *this* MCU firmware listens for one while asleep.
+
+So a cloud-free on-demand wake would likely require replaying the MCU's wake path or
+reflashing the MCU (Phase 3) — high effort, low confidence. Given section 7 covers the
+real use case, we stopped here rather than chase it.
 
 ---
 

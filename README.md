@@ -18,13 +18,16 @@ research toward a full live client.
 - **`camera.rbx_s40_live`** — a sharp 2304×1296 snapshot pulled on demand straight from the
   P2P stream, decrypted and reassembled locally, published over MQTT. End-to-end verified
   on real hardware.
-- **`camera.rbx_s40`** — the low-res motion thumbnail the device pushes on each wake.
+- **`camera.rbx_s40`** — a sharp 2304×1296 frame **on every motion**, pulled locally
+  from the first keyframe of the full-res clip the camera records and uploads on each
+  wake. No cloud, no app, no wake trickery — motion already wakes the camera.
 - **Event clips** land in the HA Media panel (`Local Media → rbxs40`).
 - Fully local: the camera's cloud is not in the media path on-LAN.
 
-**Limitation:** the snapshot trigger needs the camera **awake with an active stream**
-(battery cam — the Linux side sleeps hard). Cloud-free wake (`lanwakeupreq`) is the next
-piece; see the RE notes.
+**Limitation:** the *on-demand* `camera.rbx_s40_live` trigger needs the camera **awake
+with an active stream** (battery cam — the Linux side sleeps hard). The motion snapshot
+above has no such limit — it rides the camera's own motion wake. A cloud-free *on-demand*
+wake (`lanwakeupreq`) looks impractical on this hardware; see the RE notes for why.
 
 ## How it works
 

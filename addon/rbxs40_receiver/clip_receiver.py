@@ -4,6 +4,9 @@ clip_receiver.py - upload sink + on-demand live snapshot for the RBX-S40 battery
 
 1) Clip/thumbnail sink (as before): the camera POSTs its newest SD event clip and
    thumbnail here on each motion wake -> /media/rbxs40 (browsable in HA Media).
+   Every uploaded .mp4 also yields a sharp full-res frame: ffmpeg pulls the clip's
+   first keyframe -> JPEG -> MOTION_TOPIC, so camera.rbx_s40 is sharp on motion
+   (no cloud, no app, no wake needed).
 
        POST /upload?name=<file>     body = raw file bytes
 
@@ -17,10 +20,10 @@ clip_receiver.py - upload sink + on-demand live snapshot for the RBX-S40 battery
 Config via env (set from add-on options in run.sh):
     CLIP_DIR CLIP_PORT CLIP_BIND CLIP_KEEP
     CAM_HOST RECV_HOST SNIFF_SECS JPEG_Q
-    MQTT_HOST MQTT_PORT MQTT_USER MQTT_PASS MQTT_TOPIC
-No auth: trusted LAN only. Pure stdlib + paho-mqtt.
+    MQTT_HOST MQTT_PORT MQTT_USER MQTT_PASS MQTT_TOPIC MOTION_TOPIC
+No auth: trusted LAN only. Pure stdlib + paho-mqtt + ffmpeg.
 """
-import os, re, sys, socket, time, threading, http.server, socketserver
+import os, re, sys, socket, time, threading, subprocess, http.server, socketserver
 import rbx_snapshot
 
 CLIP_DIR  = os.environ.get("CLIP_DIR", "/media/rbxs40")
@@ -37,7 +40,8 @@ MQTT_HOST  = os.environ.get("MQTT_HOST", "192.168.1.3")
 MQTT_PORT  = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER  = os.environ.get("MQTT_USER", "rbxs40")
 MQTT_PASS  = os.environ.get("MQTT_PASS", "")
-MQTT_TOPIC = os.environ.get("MQTT_TOPIC", "rbxs40/snapshot")
+MQTT_TOPIC = os.environ.get("MQTT_TOPIC", "rbxs40/live")       # on-demand live snapshot
+MOTION_TOPIC = os.environ.get("MOTION_TOPIC", "rbxs40/snapshot")  # sharp frame from motion clip
 
 SNAP_NAME = "snapcap.bin"          # raw capture the camera uploads for a snapshot
 SAFE = re.compile(r"[^A-Za-z0-9._-]")
@@ -86,14 +90,14 @@ def trigger_capture():
     camrun(cmds, timeout=SNIFF_SECS + 20)
 
 
-def mqtt_publish_jpeg(data):
+def mqtt_publish_jpeg(data, topic=MQTT_TOPIC):
     import paho.mqtt.client as mqtt
     c = mqtt.Client()
     if MQTT_USER:
         c.username_pw_set(MQTT_USER, MQTT_PASS)
     c.connect(MQTT_HOST, MQTT_PORT, 20)
     c.loop_start()
-    info = c.publish(MQTT_TOPIC, data, qos=1, retain=True)
+    info = c.publish(topic, data, qos=1, retain=True)
     info.wait_for_publish(10)
     c.loop_stop(); c.disconnect()
 
@@ -109,6 +113,25 @@ def process_snapshot(rawpath):
         log("snapshot: published %d bytes to %s" % (sz, MQTT_TOPIC))
     except Exception as e:
         log("snapshot FAILED:", repr(e))
+
+
+def process_motion_clip(mp4path):
+    """Extract the clip's first keyframe (full-res HEVC) -> sharp JPEG -> MQTT.
+    Upgrades camera.rbx_s40 from the camera's low-res thumbnail to a sharp frame,
+    cloud-free, on every motion wake. The clip already starts on an IDR."""
+    try:
+        jpg = os.path.join(CLIP_DIR, "motion.jpg")
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4path, "-frames:v", "1",
+                            "-q:v", str(JPEG_Q), "-y", jpg], capture_output=True)
+        if r.returncode != 0 or not os.path.exists(jpg):
+            log("motion frame FAILED:", r.stderr.decode(errors="replace")[:200]); return
+        with open(jpg, "rb") as f:
+            data = f.read()
+        mqtt_publish_jpeg(data, MOTION_TOPIC)
+        log("motion: published %d bytes to %s from %s" %
+            (len(data), MOTION_TOPIC, os.path.basename(mp4path)))
+    except Exception as e:
+        log("motion clip FAILED:", repr(e))
 
 
 def prune():
@@ -182,6 +205,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         prune()
         if name.startswith("snapcap"):
             threading.Thread(target=process_snapshot, args=(dst,), daemon=True).start()
+        elif name.lower().endswith(".mp4"):
+            threading.Thread(target=process_motion_clip, args=(dst,), daemon=True).start()
         return self._reply(200, b"ok")
 
     def log_message(self, *a): pass
