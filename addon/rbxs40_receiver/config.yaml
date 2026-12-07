@@ -1,5 +1,5 @@
 name: RBX-S40 Clip Receiver
-version: "1.2.1"
+version: "1.2.2"
 slug: rbxs40_receiver
 description: Receives RBX-S40 clips/thumbnails, and makes on-demand live snapshots (decloud) via MQTT
 url: https://local/rbxs40_receiver

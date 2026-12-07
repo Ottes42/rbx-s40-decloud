@@ -23,7 +23,7 @@ Config via env (set from add-on options in run.sh):
     MQTT_HOST MQTT_PORT MQTT_USER MQTT_PASS MQTT_TOPIC MOTION_TOPIC
 No auth: trusted LAN only. Pure stdlib + paho-mqtt + ffmpeg.
 """
-import os, re, sys, socket, time, threading, subprocess, http.server, socketserver
+import os, re, sys, socket, time, threading, subprocess, tempfile, http.server, socketserver
 import rbx_snapshot
 
 CLIP_DIR  = os.environ.get("CLIP_DIR", "/media/rbxs40")
@@ -119,11 +119,12 @@ def process_motion_clip(mp4path):
     """Extract the clip's first keyframe (full-res HEVC) -> sharp JPEG -> MQTT.
     Upgrades camera.rbx_s40 from the camera's low-res thumbnail to a sharp frame,
     cloud-free, on every motion wake. The clip already starts on an IDR."""
+    fd, jpg = tempfile.mkstemp(suffix=".jpg")   # unique: concurrent clips can't clash
+    os.close(fd)
     try:
-        jpg = os.path.join(CLIP_DIR, "motion.jpg")
         r = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4path, "-frames:v", "1",
                             "-q:v", str(JPEG_Q), "-y", jpg], capture_output=True)
-        if r.returncode != 0 or not os.path.exists(jpg):
+        if r.returncode != 0 or os.path.getsize(jpg) == 0:
             log("motion frame FAILED:", r.stderr.decode(errors="replace")[:200]); return
         with open(jpg, "rb") as f:
             data = f.read()
@@ -132,6 +133,9 @@ def process_motion_clip(mp4path):
             (len(data), MOTION_TOPIC, os.path.basename(mp4path)))
     except Exception as e:
         log("motion clip FAILED:", repr(e))
+    finally:
+        try: os.remove(jpg)
+        except OSError: pass
 
 
 def prune():
